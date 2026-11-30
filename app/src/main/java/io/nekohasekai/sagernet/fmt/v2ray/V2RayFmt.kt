@@ -236,11 +236,15 @@ fun StandardV2RayBean.parseDuckSoft(url: HttpUrl) {
         }
     }
 
-    url.queryParameter("packetEncoding")?.let {
-        when (it) {
-            "packet" -> packetEncoding = 1
+    val packetEncodingParam = url.queryParameter("packetEncoding")
+    if (packetEncodingParam != null) {
+        when (packetEncodingParam) {
+            "packet", "packetaddr" -> packetEncoding = 1
             "xudp" -> packetEncoding = 2
+            "none", "" -> packetEncoding = 0
         }
+    } else if (isVLESS) {
+        packetEncoding = 2
     }
 
     url.queryParameter("flow")?.let {

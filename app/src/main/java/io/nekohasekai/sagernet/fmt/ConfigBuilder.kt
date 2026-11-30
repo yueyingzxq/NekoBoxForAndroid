@@ -156,10 +156,19 @@ fun buildConfig(
     }
 
     return MyOptions().apply {
-        if (!forTest && DataStore.enableClashAPI) experimental = ExperimentalOptions().apply {
-            clash_api = ClashAPIOptions().apply {
-                external_controller = "127.0.0.1:9090"
-                external_ui = "../files/yacd"
+        if (!forTest && (DataStore.enableClashAPI || useFakeDns)) experimental = ExperimentalOptions().apply {
+            if (DataStore.enableClashAPI) {
+                clash_api = ClashAPIOptions().apply {
+                    external_controller = "127.0.0.1:9090"
+                    external_ui = "../files/yacd"
+                }
+            }
+            if (useFakeDns) {
+                cache_file = CacheFile().apply {
+                    enabled = true
+                    store_fakeip = true
+                    path = "cache.db"
+                }
             }
         }
 
@@ -204,14 +213,13 @@ fun buildConfig(
                     TunImplementation.SYSTEM -> "system"
                     else -> "mixed"
                 }
-                endpoint_independent_nat = true
                 mtu = DataStore.mtu
                 domain_strategy = genDomainStrategy(DataStore.resolveDestination)
                 sniff = needSniff
                 sniff_override_destination = needSniffOverride
                 when (ipv6Mode) {
                     IPv6Mode.DISABLE -> {
-                        inet4_address = listOf(VpnService.PRIVATE_VLAN4_CLIENT + "/28")
+                        inet4_address = listOf(VpnService.PRIVATE_VLAN4_CLIENT + "/30")
                     }
 
                     IPv6Mode.ONLY -> {
@@ -219,7 +227,7 @@ fun buildConfig(
                     }
 
                     else -> {
-                        inet4_address = listOf(VpnService.PRIVATE_VLAN4_CLIENT + "/28")
+                        inet4_address = listOf(VpnService.PRIVATE_VLAN4_CLIENT + "/30")
                         inet6_address = listOf(VpnService.PRIVATE_VLAN6_CLIENT + "/126")
                     }
                 }

@@ -39,6 +39,9 @@ func InitCore(process, cachePath, internalAssets, externalAssets string,
 ) {
 	defer device.DeferPanicToError("InitCore", func(err error) { log.Println(err) })
 	isBgProcess = strings.HasSuffix(process, ":bg")
+	if isBgProcess {
+		debug.SetMemoryLimit(96 << 20)
+	}
 
 	neko_common.RunMode = neko_common.RunMode_NekoBoxForAndroid
 	intfNB4A = if1
