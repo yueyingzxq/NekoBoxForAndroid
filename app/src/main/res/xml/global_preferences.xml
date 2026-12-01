@@ -229,6 +229,21 @@
             app:title="@string/wake_reset_connections"
             app:useSimpleSummaryProvider="true" />
         <SwitchPreference
+            app:defaultValue="true"
+            app:key="ecmpFastPath"
+            app:summary="@string/ecmp_fast_path_sum"
+            app:title="@string/ecmp_fast_path" />
+        <SwitchPreference
+            app:defaultValue="true"
+            app:key="smartNodeHint"
+            app:summary="@string/smart_node_hint_sum"
+            app:title="@string/smart_node_hint" />
+        <SwitchPreference
+            app:defaultValue="false"
+            app:key="realityDisableMLKEM"
+            app:summary="@string/reality_disable_mlkem_sum"
+            app:title="@string/reality_disable_mlkem" />
+        <SwitchPreference
             app:icon="@drawable/ic_action_lock_open"
             app:key="globalAllowInsecure"
             app:title="@string/global_allow_insecure" />

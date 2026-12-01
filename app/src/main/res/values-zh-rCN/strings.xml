@@ -499,4 +499,15 @@
     <string name="minimize">最小化</string>
     <string name="app_list_permission_denied">无法读取已安装的应用。\n这通常是由于系统限制了应用的读取权限（例如某些中国厂商系统）。\n请在系统设置中授予权限。</string>
     <string name="open_app_settings">打开系统设置</string>
+    <string name="ecmp_fast_path">ECMP 优选直连加速</string>
+    <string name="ecmp_fast_path_sum">阶梯多端口并发与 Hysteria2 绕路检测，自动锁定低延迟直连出口</string>
+    <string name="smart_node_hint">智能节点推荐提示</string>
+    <string name="smart_node_hint_sum">当同分组存在当前网络（移动/联通/电信/Wi-Fi）下明显更快的节点时轻提示</string>
+    <string name="reality_disable_mlkem">禁用 REALITY X25519MLKEM768</string>
+    <string name="reality_disable_mlkem_sum">仅在连接旧版 Xray（&lt;= v25.4）或大包被拦截的网络时开启</string>
+    <string name="smart_node_hint_message">当前网络(%1$s)下「%2$s」延迟更低 (%3$dms vs %4$dms)</string>
+    <string name="smart_node_hint_message_offline">当前网络(%1$s)下推荐切换至「%2$s」(%3$dms)</string>
+    <string name="smart_node_hint_switch">切换</string>
+    <string name="network_wifi">Wi-Fi</string>
+    <string name="network_cellular">移动网络</string>
 </resources>

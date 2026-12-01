@@ -47,6 +47,9 @@ object Key {
 
     const val NETWORK_CHANGE_RESET_CONNECTIONS = "networkChangeResetConnections"
     const val WAKE_RESET_CONNECTIONS = "wakeResetConnections"
+    const val ECMP_FAST_PATH = "ecmpFastPath"
+    const val SMART_NODE_HINT = "smartNodeHint"
+    const val REALITY_DISABLE_MLKEM = "realityDisableMLKEM"
     const val RULES_PROVIDER = "rulesProvider"
     const val LOG_LEVEL = "logLevel"
     const val LOG_BUF_SIZE = "logBufSize"

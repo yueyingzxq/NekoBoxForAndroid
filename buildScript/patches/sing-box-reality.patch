@@ -1,5 +1,141 @@
+diff --git a/common/dialer/default.go b/common/dialer/default.go
+index 0f900c4..e127a25 100644
+--- a/common/dialer/default.go
++++ b/common/dialer/default.go
+@@ -5,6 +5,8 @@ import (
+ 	"errors"
+ 	"net"
+ 	"net/netip"
++	"sync"
++	"sync/atomic"
+ 	"syscall"
+ 	"time"
+ 
+@@ -24,6 +26,8 @@ import (
+ 
+ var DoNotSelectInterface = false
+ 
++var ECMPFastPath atomic.Bool
++
+ var (
+ 	_ ParallelInterfaceDialer = (*DefaultDialer)(nil)
+ 	_ WireGuardListener       = (*DefaultDialer)(nil)
+@@ -243,8 +247,14 @@ func (d *DefaultDialer) DialContext(ctx context.Context, network string, address
+ 				}
+ 			}
+ 			if !address.IsIPv6() {
++				if shouldRaceECMP(network, address, &d.dialer4) {
++					return dialTCPStaggered(ctx, &d.dialer4, network, address)
++				}
+ 				return DialSlowContext(&d.dialer4, ctx, network, address)
+ 			} else {
++				if shouldRaceECMP(network, address, &d.dialer6) {
++					return dialTCPStaggered(ctx, &d.dialer6, network, address)
++				}
+ 				return DialSlowContext(&d.dialer6, ctx, network, address)
+ 			}
+ 		}))
+@@ -253,6 +263,79 @@ func (d *DefaultDialer) DialContext(ctx context.Context, network string, address
+ 	}
+ }
+ 
++type ecmpDialResult struct {
++	conn net.Conn
++	err  error
++}
++
++func shouldRaceECMP(network string, address M.Socksaddr, dialer *tcpDialer) bool {
++	return ECMPFastPath.Load() &&
++		dialer.DisableTFO &&
++		N.NetworkName(network) == N.NetworkTCP &&
++		address.Addr.IsValid() &&
++		!address.Addr.IsLoopback() &&
++		!address.Addr.IsPrivate() &&
++		!address.Addr.IsLinkLocalUnicast() &&
++		!address.Addr.IsMulticast()
++}
++
++func dialTCPStaggered(ctx context.Context, dialer *tcpDialer, network string, address M.Socksaddr) (net.Conn, error) {
++	delays := [3]time.Duration{0, 120 * time.Millisecond, 220 * time.Millisecond}
++	raceCtx, cancel := context.WithCancel(ctx)
++	results := make(chan ecmpDialResult, len(delays))
++	target := address.String()
++
++	var wg sync.WaitGroup
++	for _, delay := range delays {
++		wg.Add(1)
++		go func(d time.Duration) {
++			defer wg.Done()
++			if d > 0 {
++				timer := time.NewTimer(d)
++				select {
++				case <-raceCtx.Done():
++					timer.Stop()
++					return
++				case <-timer.C:
++				}
++			}
++			conn, err := dialer.Dialer.DialContext(raceCtx, network, target)
++			results <- ecmpDialResult{conn: conn, err: err}
++		}(delay)
++	}
++
++	go func() {
++		wg.Wait()
++		close(results)
++	}()
++
++	var firstErr error
++	for res := range results {
++		if res.err == nil && res.conn != nil {
++			cancel()
++			go func() {
++				for rem := range results {
++					if rem.conn != nil {
++						_ = rem.conn.Close()
++					}
++				}
++			}()
++			return res.conn, nil
++		}
++		if firstErr == nil {
++			firstErr = res.err
++		}
++	}
++	cancel()
++	if firstErr != nil {
++		return nil, firstErr
++	}
++	if ctxErr := ctx.Err(); ctxErr != nil {
++		return nil, ctxErr
++	}
++	return nil, E.New("ecmp dial failed")
++}
++
+ func (d *DefaultDialer) DialParallelInterface(ctx context.Context, network string, address M.Socksaddr, strategy *C.NetworkStrategy, interfaceType []C.InterfaceType, fallbackInterfaceType []C.InterfaceType, fallbackDelay time.Duration) (net.Conn, error) {
+ 	if strategy == nil {
+ 		strategy = d.networkStrategy
+diff --git a/common/tls/config.go b/common/tls/config.go
+index 72bbd19..ccedb62 100644
+--- a/common/tls/config.go
++++ b/common/tls/config.go
+@@ -2,11 +2,14 @@ package tls
+ 
+ import (
+ 	"crypto/tls"
++	"sync/atomic"
+ 
+ 	E "github.com/sagernet/sing/common/exceptions"
+ 	aTLS "github.com/sagernet/sing/common/tls"
+ )
+ 
++var RealityDisableMLKEM atomic.Bool
++
+ type (
+ 	Config                 = aTLS.Config
+ 	ConfigCompat           = aTLS.ConfigCompat
 diff --git a/common/tls/reality_client.go b/common/tls/reality_client.go
-index d056966..c903c66 100644
+index d056966..d614182 100644
 --- a/common/tls/reality_client.go
 +++ b/common/tls/reality_client.go
 @@ -115,21 +115,42 @@ func (e *RealityClientConfig) ClientHandshake(ctx context.Context, conn net.Conn
@@ -34,7 +170,7 @@ index d056966..c903c66 100644
 -	err = uConn.BuildHandshakeState()
 -	if err != nil {
 -		return nil, err
-+	if hasMLKEMCurve != hasMLKEMShare {
++	if RealityDisableMLKEM.Load() || hasMLKEMCurve != hasMLKEMShare {
 +		for _, extension := range uConn.Extensions {
 +			if ce, ok := extension.(*utls.SupportedCurvesExtension); ok {
 +				ce.Curves = common.Filter(ce.Curves, func(curveID utls.CurveID) bool {
@@ -79,3 +215,18 @@ index fceb15b..f903d26 100644
  	}
  	randomFingerprint = modernFingerprints[rand.Intn(len(modernFingerprints))]
  
+diff --git a/constant/timeout.go b/constant/timeout.go
+index eb0fd34..674062d 100644
+--- a/constant/timeout.go
++++ b/constant/timeout.go
+@@ -3,8 +3,8 @@ package constant
+ import "time"
+ 
+ const (
+-	TCPKeepAliveInitial        = 10 * time.Minute
+-	TCPKeepAliveInterval       = 75 * time.Second
++	TCPKeepAliveInitial        = 45 * time.Second
++	TCPKeepAliveInterval       = 30 * time.Second
+ 	TCPConnectTimeout          = 5 * time.Second
+ 	TCPTimeout                 = 15 * time.Second
+ 	ReadPayloadTimeout         = 300 * time.Millisecond

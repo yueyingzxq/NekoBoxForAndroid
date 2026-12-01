@@ -579,4 +579,15 @@
     <string name="minimize">Minimize</string>
     <string name="app_list_permission_denied">Unable to read installed apps.\nThis is usually because the system has restricted app read permissions.\nPlease grant permissions in the system settings.</string>
     <string name="open_app_settings">Open System Settings</string>
+    <string name="ecmp_fast_path">ECMP Fast-Path Racing</string>
+    <string name="ecmp_fast_path_sum">Race staggered TCP connections and auto re-hash slow detoured routes (&gt;180ms)</string>
+    <string name="smart_node_hint">Smart Node Recommendation</string>
+    <string name="smart_node_hint_sum">Show a gentle bottom hint if another node in the group is much faster on current network</string>
+    <string name="reality_disable_mlkem">Disable REALITY X25519MLKEM768</string>
+    <string name="reality_disable_mlkem_sum">Enable only for legacy Xray (&lt;= v25.4) or networks dropping large ClientHello</string>
+    <string name="smart_node_hint_message">%1$s: %2$s is faster (%3$dms vs %4$dms)</string>
+    <string name="smart_node_hint_message_offline">%1$s: %2$s is reachable (%3$dms)</string>
+    <string name="smart_node_hint_switch">Switch</string>
+    <string name="network_wifi">Wi-Fi</string>
+    <string name="network_cellular">Cellular</string>
 </resources>

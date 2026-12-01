@@ -168,6 +168,10 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         tunImplementation.onPreferenceChangeListener = reloadListener
         acquireWakeLock.onPreferenceChangeListener = reloadListener
         globalCustomConfig.onPreferenceChangeListener = reloadListener
+        findPreference<SwitchPreference>(Key.ECMP_FAST_PATH)!!.onPreferenceChangeListener =
+            reloadListener
+        findPreference<SwitchPreference>(Key.REALITY_DISABLE_MLKEM)!!.onPreferenceChangeListener =
+            reloadListener
     }
 
     override fun onResume() {

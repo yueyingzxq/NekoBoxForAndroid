@@ -14,6 +14,7 @@ import io.nekohasekai.sagernet.aidl.ISagerNetService
 import io.nekohasekai.sagernet.aidl.ISagerNetServiceCallback
 import io.nekohasekai.sagernet.bg.proto.ProxyInstance
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.plugin.PluginManager
@@ -80,6 +81,7 @@ class BaseService {
 
         val binder = Binder(this)
         var connectingJob: Job? = null
+        var ecmpGuardJob: Job? = null
 
         fun changeState(s: State, msg: String? = null) {
             if (state == s && msg == null) return
@@ -222,6 +224,8 @@ class BaseService {
         }
 
         fun killProcesses() {
+            data.ecmpGuardJob?.cancel()
+            data.ecmpGuardJob = null
             data.proxy?.close()
             wakeLock?.apply {
                 release()
@@ -287,6 +291,65 @@ class BaseService {
                         if (DataStore.networkChangeResetConnections) {
                             Libcore.resetAllConnections(true)
                         }
+                        scheduleEcmpFastPathGuard()
+                    }
+                }
+            }
+        }
+
+        fun scheduleEcmpFastPathGuard() {
+            if (!DataStore.ecmpFastPath || data.state != State.Connected) return
+            val proxy = data.proxy ?: return
+            if (!proxy.isInitialized()) return
+
+            data.ecmpGuardJob?.cancel()
+            data.ecmpGuardJob = runOnDefaultDispatcher {
+                withContext(Dispatchers.IO) {
+                    delay(350L)
+                    if (!isActive || data.state != State.Connected) return@withContext
+                    val profile = proxy.profile
+                    val testUrl = DataStore.connectionTestURL
+
+                    var bestLat = runCatching {
+                        Libcore.urlTest(proxy.box, testUrl, 2500)
+                    }.getOrDefault(-1)
+
+                    val baselineKey = "ecmp_best_${profile.id}"
+                    val savedBest = DataStore.configurationStore.getInt(baselineKey, 0)
+                    val threshold = if (savedBest > 0) {
+                        maxOf(180, (savedBest * 1.8).toInt())
+                    } else if (profile.type == ProxyEntity.TYPE_HYSTERIA) {
+                        180
+                    } else {
+                        220
+                    }
+
+                    if (bestLat <= 0 || bestLat > threshold) {
+                        for (attempt in 0 until 2) {
+                            if (!isActive || data.state != State.Connected) return@withContext
+                            Logs.i("ECMP FastPath: [${profile.displayName()}] latency=${bestLat}ms > threshold=${threshold}ms (baseline=${savedBest}ms), re-hashing upstream sockets (${attempt + 1}/2)")
+                            Libcore.resetAllConnections(true)
+                            delay(180L)
+                            val retryLat = runCatching {
+                                Libcore.urlTest(proxy.box, testUrl, 2500)
+                            }.getOrDefault(-1)
+                            if (retryLat > 0 && (bestLat <= 0 || retryLat < bestLat)) {
+                                bestLat = retryLat
+                            }
+                            if (retryLat in 1..threshold) {
+                                Logs.i("ECMP FastPath: [${profile.displayName()}] locked fast path at ${retryLat}ms")
+                                break
+                            }
+                        }
+                    }
+
+                    if (bestLat > 0) {
+                        val newBaseline = when {
+                            savedBest <= 0 -> bestLat
+                            bestLat < savedBest -> bestLat
+                            else -> (savedBest * 3 + bestLat) / 4
+                        }
+                        DataStore.configurationStore.putInt(baselineKey, newBaseline)
                     }
                 }
             }
@@ -374,6 +437,7 @@ class BaseService {
                     data.changeState(State.Connected)
 
                     lateInit()
+                    scheduleEcmpFastPathGuard()
                 } catch (_: CancellationException) { // if the job was cancelled, it is canceller's responsibility to call stopRunner
                 } catch (_: UnknownHostException) {
                     stopRunner(false, getString(R.string.invalid_server))

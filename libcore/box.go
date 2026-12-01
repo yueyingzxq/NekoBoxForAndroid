@@ -22,6 +22,7 @@ import (
 	box "github.com/sagernet/sing-box"
 	"github.com/sagernet/sing-box/common/conntrack"
 	"github.com/sagernet/sing-box/common/dialer"
+	sbTls "github.com/sagernet/sing-box/common/tls"
 	"github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing/service"
@@ -30,6 +31,14 @@ import (
 
 func init() {
 	dialer.DoNotSelectInterface = true
+}
+
+func SetEcmpFastPath(enabled bool) {
+	dialer.ECMPFastPath.Store(enabled)
+}
+
+func SetRealityDisableMLKEM(disable bool) {
+	sbTls.RealityDisableMLKEM.Store(disable)
 }
 
 var mainInstance *BoxInstance

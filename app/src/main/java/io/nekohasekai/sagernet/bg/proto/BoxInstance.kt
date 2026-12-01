@@ -49,6 +49,8 @@ abstract class BoxInstance(
     }
 
     protected open suspend fun loadConfig() {
+        Libcore.setEcmpFastPath(DataStore.ecmpFastPath)
+        Libcore.setRealityDisableMLKEM(DataStore.realityDisableMLKEM)
         box = Libcore.newSingBoxInstance(config.config, LocalResolverImpl)
     }
 

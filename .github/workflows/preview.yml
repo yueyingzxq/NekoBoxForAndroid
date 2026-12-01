@@ -5,6 +5,8 @@ on:
       - main
   workflow_dispatch:
     inputs:
+permissions:
+  contents: write
 jobs:
   libcore:
     name: Native Build (LibCore)
@@ -87,7 +89,7 @@ jobs:
             export ALIAS_NAME=nekobox
             export ALIAS_PASS=nekobox_build
           fi
-          if ! (./run init action gradle && ./gradlew app:assemblePreviewRelease) 2>&1 | tee /tmp/gradle.log; then
+          if ! (./run init action gradle && ./gradlew app:assembleOssRelease) 2>&1 | tee /tmp/gradle.log; then
             echo "::error::$(tail -n 40 /tmp/gradle.log | python3 -c 'import sys; s=sys.stdin.read(); print(s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"), end="")')"
             exit 1
           fi
@@ -98,3 +100,13 @@ jobs:
         with:
           name: APKs
           path: ${{ env.APK }}
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.4.2-opt-${GITHUB_SHA::7}"
+          gh release delete "$TAG" -y 2>/dev/null || true
+          gh release create "$TAG" "${{ env.APK }}"/*.apk \
+            --title "NekoBox 1.4.2-opt (${GITHUB_SHA::7})" \
+            --notes "Custom NekoBox build: Xray REALITY X25519MLKEM768 + uTLS v1.9, ECMP Fast-Path Racing & Hysteria2 Guard, Smart Multi-ISP Node Hint, FakeIP Persistent Cache, VLESS XUDP default, Vision Mux Guard, CGNAT Keepalive & 96MiB Memory Limit." \
+            --latest
