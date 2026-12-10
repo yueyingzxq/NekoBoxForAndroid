@@ -104,9 +104,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.4.2-opt2-${GITHUB_SHA::7}"
+          VER=$(grep '^VERSION_NAME=' nb4a.properties | cut -d= -f2 | tr -d '\r')
+          TAG="v${VER}-${GITHUB_SHA::7}"
           gh release delete "$TAG" -y 2>/dev/null || true
           gh release create "$TAG" "${{ env.APK }}"/*.apk \
-            --title "NekoBox 1.4.2-opt2 (${GITHUB_SHA::7})" \
-            --notes "Custom NekoBox build: fix background node advisor disconnect & protect_path routing loop, restrict ECMP reset guard to Hysteria2, serial non-ECMP background probing, 2-way TCP stagger, plus Xray REALITY X25519MLKEM768 + uTLS v1.9." \
+            --title "NekoBox ${VER} (${GITHUB_SHA::7})" \
+            --notes "Custom NekoBox ${VER}: About page & update checker pointed to yueyingzxq/NekoBoxForAndroid, background node advisor disconnect fix, protect_path loop fix, Hy2-only ECMP guard, 2-way TCP stagger, Xray REALITY X25519MLKEM768 + uTLS v1.9." \
             --latest

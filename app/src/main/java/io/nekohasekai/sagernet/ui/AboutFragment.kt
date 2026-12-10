@@ -34,6 +34,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.DataStore
 import moe.matsuri.nb4a.utils.Util
+import org.json.JSONArray
 import org.json.JSONObject
 
 class AboutFragment : ToolbarFragment(R.layout.layout_about) {
@@ -61,6 +62,10 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
 
     class AboutContent : MaterialAboutFragment() {
 
+        companion object {
+            private const val REPO_OWNER_NAME = "yueyingzxq/NekoBoxForAndroid"
+        }
+
         val requestIgnoreBatteryOptimizations = registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
         ) { (resultCode, _) ->
@@ -83,7 +88,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                                 .subText(SagerNet.appVersionNameForDisplay)
                                 .setOnClickAction {
                                     requireContext().launchCustomTab(
-                                        "https://github.com/MatsuriDayo/NekoBoxForAndroid/releases"
+                                        "https://github.com/$REPO_OWNER_NAME/releases"
                                     )
                                 }
                                 .build())
@@ -183,8 +188,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                                 .text(R.string.github)
                                 .setOnClickAction {
                                     requireContext().launchCustomTab(
-                                        "https://github.com/MatsuriDayo/NekoBoxForAndroid"
-
+                                        "https://github.com/$REPO_OWNER_NAME"
                                     )
                                 }
                                 .build())
@@ -220,29 +224,28 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                     }
                     val response = client.newRequest().apply {
                         if (checkPreview) {
-                            setURL("https://api.github.com/repos/MatsuriDayo/NekoBoxForAndroid/releases/tags/preview")
+                            setURL("https://api.github.com/repos/$REPO_OWNER_NAME/releases?per_page=1")
                         } else {
-                            setURL("https://api.github.com/repos/MatsuriDayo/NekoBoxForAndroid/releases/latest")
+                            setURL("https://api.github.com/repos/$REPO_OWNER_NAME/releases/latest")
                         }
                     }.execute()
-                    val release = JSONObject(Util.getStringBox(response.contentString))
-                    val releaseName = release.getString("name")
-                    val releaseUrl = release.getString("html_url")
-                    var haveUpdate = releaseName.isNotBlank()
-                    haveUpdate = if (isPreview) {
-                        if (checkPreview) {
-                            haveUpdate && releaseName != BuildConfig.PRE_VERSION_NAME
-                        } else {
-                            // User: 1.3.9 pre-1.4.0 Stable: 1.3.9 -> No update
-                            haveUpdate && releaseName != BuildConfig.VERSION_NAME
-                        }
+                    val body = Util.getStringBox(response.contentString)
+                    val release = if (checkPreview) {
+                        JSONArray(body).optJSONObject(0)
+                            ?: error("No releases found")
                     } else {
-                        // User: 1.4.0 Preview: pre-1.4.0 -> No update
-                        // User: 1.4.0 Preview: pre-1.4.1 -> Update
-                        // User: 1.4.0 Stable: 1.4.0 -> No update
-                        // User: 1.4.0 Stable: 1.4.1 -> Update
-                        haveUpdate && !releaseName.contains(BuildConfig.VERSION_NAME)
+                        JSONObject(body)
                     }
+                    val releaseTag = release.optString("tag_name")
+                    val releaseName = release.optString("name").ifBlank { releaseTag }
+                    val releaseUrl = release.optString("html_url")
+                        .ifBlank { "https://github.com/$REPO_OWNER_NAME/releases" }
+                    val versionTokenRegex = Regex(
+                        "(?<![A-Za-z0-9.])${Regex.escape(BuildConfig.VERSION_NAME)}(?![A-Za-z0-9.])"
+                    )
+                    val isCurrentVersion = versionTokenRegex.containsMatchIn(releaseName) ||
+                        versionTokenRegex.containsMatchIn(releaseTag)
+                    val haveUpdate = releaseName.isNotBlank() && !isCurrentVersion
                     runOnMainDispatcher {
                         if (haveUpdate) {
                             val context = requireContext()
