@@ -8,6 +8,7 @@ import (
 	"libcore/procfs"
 	"log"
 	"net/netip"
+	"os"
 	"strings"
 	"syscall"
 
@@ -46,7 +47,9 @@ func (w *boxPlatformInterfaceWrapper) UsePlatformAutoDetectInterfaceControl() bo
 func (w *boxPlatformInterfaceWrapper) AutoDetectInterfaceControl(fd int) error {
 	// call protect_path
 	if !isBgProcess {
-		_ = sendFdToProtect(fd, "protect_path")
+		if _, statErr := os.Stat("protect_path"); statErr == nil {
+			return sendFdToProtect(fd, "protect_path")
+		}
 		return nil
 	}
 	// bg process call VPNService

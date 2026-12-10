@@ -10,15 +10,18 @@ import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.ktx.tryResume
 import io.nekohasekai.sagernet.ktx.tryResumeWithException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
 import libcore.Libcore
 import moe.matsuri.nb4a.net.LocalResolverImpl
-import kotlin.coroutines.suspendCoroutine
 
 class TestInstance(profile: ProxyEntity, val link: String, private val timeout: Int) :
     BoxInstance(profile) {
 
     suspend fun doTest(): Int {
-        return suspendCoroutine { c ->
+        return suspendCancellableCoroutine { c ->
+            c.invokeOnCancellation {
+                runCatching { close() }
+            }
             processes = GuardedProcessPool {
                 Logs.w(it)
                 c.tryResumeWithException(it)
@@ -48,7 +51,7 @@ class TestInstance(profile: ProxyEntity, val link: String, private val timeout: 
     override suspend fun loadConfig() {
         // don't call destroyAllJsi here
         if (BuildConfig.DEBUG) Logs.d(config.config)
-        Libcore.setEcmpFastPath(DataStore.ecmpFastPath)
+        Libcore.setEcmpFastPath(false)
         Libcore.setRealityDisableMLKEM(DataStore.realityDisableMLKEM)
         box = Libcore.newSingBoxInstance(config.config, LocalResolverImpl)
     }

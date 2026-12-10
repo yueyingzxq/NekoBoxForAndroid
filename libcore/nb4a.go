@@ -96,7 +96,7 @@ func sendFdToProtect(fd int, path string) error {
 	defer unix.Close(socketFd)
 
 	var timeout unix.Timeval
-	timeout.Usec = 100 * 1000
+	timeout.Usec = 500 * 1000
 
 	_ = unix.SetsockoptTimeval(socketFd, unix.SOL_SOCKET, unix.SO_RCVTIMEO, &timeout)
 	_ = unix.SetsockoptTimeval(socketFd, unix.SOL_SOCKET, unix.SO_SNDTIMEO, &timeout)

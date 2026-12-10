@@ -1,5 +1,5 @@
 diff --git a/common/dialer/default.go b/common/dialer/default.go
-index 0f900c4..e127a25 100644
+index 0f900c4..c47aca1 100644
 --- a/common/dialer/default.go
 +++ b/common/dialer/default.go
 @@ -5,6 +5,8 @@ import (
@@ -56,7 +56,7 @@ index 0f900c4..e127a25 100644
 +}
 +
 +func dialTCPStaggered(ctx context.Context, dialer *tcpDialer, network string, address M.Socksaddr) (net.Conn, error) {
-+	delays := [3]time.Duration{0, 120 * time.Millisecond, 220 * time.Millisecond}
++	delays := [2]time.Duration{0, 150 * time.Millisecond}
 +	raceCtx, cancel := context.WithCancel(ctx)
 +	results := make(chan ecmpDialResult, len(delays))
 +	target := address.String()

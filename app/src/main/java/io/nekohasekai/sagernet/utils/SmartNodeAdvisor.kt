@@ -19,19 +19,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import java.lang.ref.WeakReference
 
 object SmartNodeAdvisor {
 
     private const val COOLDOWN_MS = 15 * 60 * 1000L
-    private const val MAX_CANDIDATES = 6
-    private const val FAST_ENOUGH_MS = 150
+    private const val MAX_CANDIDATES = 4
+    private const val FAST_ENOUGH_MS = 180
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var activeJob: Job? = null
@@ -86,9 +83,9 @@ object SmartNodeAdvisor {
         val activityRef = WeakReference(activity)
         activeJob?.cancel()
         activeJob = scope.launch {
-            delay(2500L)
+            delay(6000L)
             val act = activityRef.get() ?: return@launch
-            if (act.isFinishing || act.isDestroyed || !DataStore.serviceState.connected || !DataStore.smartNodeHint) {
+            if (act.isFinishing || act.isDestroyed || !DataStore.serviceState.connected || !DataStore.smartNodeHint || DataStore.runningTest) {
                 return@launch
             }
 
@@ -104,30 +101,29 @@ object SmartNodeAdvisor {
             }
 
             val candidates = SagerDatabase.proxyDao.getByGroup(currentProfile.groupId)
-                .filter { it.id != currentId }
+                .filter { it.id != currentId && !it.needExternal() }
                 .take(MAX_CANDIDATES)
             if (candidates.isEmpty()) return@launch
 
             val testUrl = DataStore.connectionTestURL
-            val semaphore = Semaphore(3)
-            val results = candidates.map { candidate ->
-                async {
-                    semaphore.withPermit {
-                        if (!DataStore.serviceState.connected) return@withPermit candidate to -1
-                        val lat = runCatching {
-                            TestInstance(candidate, testUrl, 2000).doTest()
-                        }.getOrDefault(-1)
-                        candidate to lat
-                    }
+            var bestProfile: ProxyEntity? = null
+            var bestLat = -1
+            for (candidate in candidates) {
+                if (!isActive || !DataStore.serviceState.connected || DataStore.runningTest) {
+                    return@launch
                 }
-            }.awaitAll()
+                val lat = runCatching {
+                    TestInstance(candidate, testUrl, 2000).doTest()
+                }.getOrDefault(-1)
+                if (lat > 0 && (bestLat <= 0 || lat < bestLat)) {
+                    bestProfile = candidate
+                    bestLat = lat
+                }
+                delay(350L)
+            }
 
-            val best: Pair<ProxyEntity, Int>? = results
-                .filter { it.second > 0 }
-                .minByOrNull { it.second }
-
-            if (best == null) return@launch
-            val (bestProfile, bestLat) = best
+            val chosenProfile = bestProfile ?: return@launch
+            if (bestLat <= 0) return@launch
 
             val shouldRecommend = currentLat <= 0 ||
                 (bestLat < (currentLat * 0.65).toInt() && (currentLat - bestLat) >= 60)
@@ -137,7 +133,7 @@ object SmartNodeAdvisor {
                 lastHintTimeByNetwork[networkKey] = System.currentTimeMillis()
             }
 
-            Logs.i("SmartNodeAdvisor: [$networkLabel] recommend ${bestProfile.displayName()} (${bestLat}ms vs ${currentLat}ms)")
+            Logs.i("SmartNodeAdvisor: [$networkLabel] recommend ${chosenProfile.displayName()} (${bestLat}ms vs ${currentLat}ms)")
 
             onMainDispatcher {
                 val target = activityRef.get() ?: return@onMainDispatcher
@@ -148,24 +144,24 @@ object SmartNodeAdvisor {
                     target.getString(
                         R.string.smart_node_hint_message_offline,
                         networkLabel,
-                        bestProfile.displayName(),
+                        chosenProfile.displayName(),
                         bestLat
                     )
                 } else {
                     target.getString(
                         R.string.smart_node_hint_message,
                         networkLabel,
-                        bestProfile.displayName(),
+                        chosenProfile.displayName(),
                         bestLat,
                         currentLat
                     )
                 }
                 target.snackbar(message).setAction(R.string.smart_node_hint_switch) {
                     val oldId = DataStore.selectedProxy
-                    DataStore.selectedProxy = bestProfile.id
+                    DataStore.selectedProxy = chosenProfile.id
                     scope.launch {
                         ProfileManager.postUpdate(oldId, true)
-                        ProfileManager.postUpdate(bestProfile.id, true)
+                        ProfileManager.postUpdate(chosenProfile.id, true)
                     }
                     SagerNet.reloadService()
                 }.show()

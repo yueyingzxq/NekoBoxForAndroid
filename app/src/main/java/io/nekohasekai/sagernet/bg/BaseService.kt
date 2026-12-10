@@ -291,7 +291,6 @@ class BaseService {
                         if (DataStore.networkChangeResetConnections) {
                             Libcore.resetAllConnections(true)
                         }
-                        scheduleEcmpFastPathGuard()
                     }
                 }
             }
@@ -301,13 +300,14 @@ class BaseService {
             if (!DataStore.ecmpFastPath || data.state != State.Connected) return
             val proxy = data.proxy ?: return
             if (!proxy.isInitialized()) return
+            val profile = proxy.profile
+            if (profile.type != ProxyEntity.TYPE_HYSTERIA) return
 
             data.ecmpGuardJob?.cancel()
             data.ecmpGuardJob = runOnDefaultDispatcher {
                 withContext(Dispatchers.IO) {
-                    delay(350L)
+                    delay(250L)
                     if (!isActive || data.state != State.Connected) return@withContext
-                    val profile = proxy.profile
                     val testUrl = DataStore.connectionTestURL
 
                     var bestLat = runCatching {
@@ -318,28 +318,23 @@ class BaseService {
                     val savedBest = DataStore.configurationStore.getInt(baselineKey, 0)
                     val threshold = if (savedBest > 0) {
                         maxOf(180, (savedBest * 1.8).toInt())
-                    } else if (profile.type == ProxyEntity.TYPE_HYSTERIA) {
-                        180
                     } else {
-                        220
+                        180
                     }
 
-                    if (bestLat <= 0 || bestLat > threshold) {
-                        for (attempt in 0 until 2) {
-                            if (!isActive || data.state != State.Connected) return@withContext
-                            Logs.i("ECMP FastPath: [${profile.displayName()}] latency=${bestLat}ms > threshold=${threshold}ms (baseline=${savedBest}ms), re-hashing upstream sockets (${attempt + 1}/2)")
-                            Libcore.resetAllConnections(true)
-                            delay(180L)
-                            val retryLat = runCatching {
-                                Libcore.urlTest(proxy.box, testUrl, 2500)
-                            }.getOrDefault(-1)
-                            if (retryLat > 0 && (bestLat <= 0 || retryLat < bestLat)) {
-                                bestLat = retryLat
-                            }
-                            if (retryLat in 1..threshold) {
-                                Logs.i("ECMP FastPath: [${profile.displayName()}] locked fast path at ${retryLat}ms")
-                                break
-                            }
+                    if (bestLat > threshold) {
+                        if (!isActive || data.state != State.Connected) return@withContext
+                        Logs.i("ECMP FastPath: [${profile.displayName()}] latency=${bestLat}ms > threshold=${threshold}ms (baseline=${savedBest}ms), re-hashing Hy2 socket")
+                        Libcore.resetAllConnections(true)
+                        delay(180L)
+                        val retryLat = runCatching {
+                            Libcore.urlTest(proxy.box, testUrl, 2500)
+                        }.getOrDefault(-1)
+                        if (retryLat > 0 && retryLat < bestLat) {
+                            bestLat = retryLat
+                        }
+                        if (retryLat in 1..threshold) {
+                            Logs.i("ECMP FastPath: [${profile.displayName()}] locked fast path at ${retryLat}ms")
                         }
                     }
 

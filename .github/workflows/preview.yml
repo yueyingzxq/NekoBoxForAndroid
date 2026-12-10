@@ -104,9 +104,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.4.2-opt-${GITHUB_SHA::7}"
+          TAG="v1.4.2-opt2-${GITHUB_SHA::7}"
           gh release delete "$TAG" -y 2>/dev/null || true
           gh release create "$TAG" "${{ env.APK }}"/*.apk \
-            --title "NekoBox 1.4.2-opt (${GITHUB_SHA::7})" \
-            --notes "Custom NekoBox build: Xray REALITY X25519MLKEM768 + uTLS v1.9, ECMP Fast-Path Racing & Hysteria2 Guard, Smart Multi-ISP Node Hint, FakeIP Persistent Cache, VLESS XUDP default, Vision Mux Guard, CGNAT Keepalive & 96MiB Memory Limit." \
+            --title "NekoBox 1.4.2-opt2 (${GITHUB_SHA::7})" \
+            --notes "Custom NekoBox build: fix background node advisor disconnect & protect_path routing loop, restrict ECMP reset guard to Hysteria2, serial non-ECMP background probing, 2-way TCP stagger, plus Xray REALITY X25519MLKEM768 + uTLS v1.9." \
             --latest
