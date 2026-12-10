@@ -7,6 +7,7 @@ on:
     inputs:
 permissions:
   contents: write
+  actions: write
 jobs:
   libcore:
     name: Native Build (LibCore)
@@ -133,11 +134,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          for old_tag in $(gh release list -R "${GITHUB_REPOSITORY}" --limit 100 --json tagName --jq '.[].tagName' | grep '^v1\.4\.2-opt' || true); do
+            echo "Deleting legacy release & tag: $old_tag"
+            gh release delete "$old_tag" -R "${GITHUB_REPOSITORY}" --cleanup-tag -y || true
+          done
+          for old_tag in $(git ls-remote --tags origin 'refs/tags/v1.4.2-opt*' | awk '{print $2}' | sed 's|refs/tags/||' || true); do
+            echo "Deleting legacy tag: $old_tag"
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${old_tag}" || true
+          done
+          for art_id in $(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --jq ".artifacts[] | select(.workflow_run.id != ${GITHUB_RUN_ID}) | .id" || true); do
+            echo "Deleting old artifact: $art_id"
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${art_id}" || true
+          done
           VER=$(grep '^VERSION_NAME=' nb4a.properties | cut -d= -f2 | tr -d '\r')
-          TAG="v${VER}-${GITHUB_SHA::7}"
-          gh release delete "$TAG" -y 2>/dev/null || true
-          NOTES=$(printf 'Custom NekoBox %s: About page & update checker pointed to yueyingzxq/NekoBoxForAndroid, background node advisor disconnect fix, protect_path loop fix, Hy2-only ECMP guard, 2-way TCP stagger, Xray REALITY X25519MLKEM768 + uTLS v1.9.\n\nSigning: %s | SHA-256: %s' "$VER" "${{ env.SIGNING_MODE }}" "${{ env.SIGNING_SHA256 }}")
+          TAG="v${VER}"
+          gh release delete "$TAG" -R "${GITHUB_REPOSITORY}" --cleanup-tag -y 2>/dev/null || true
+          NOTES=$(printf 'NekoBox %s (Final Edition - First Permanent-Signed Release)\n\nFeatures & Fixes:\n- Persistent APK signing key (all future releases support seamless in-place upgrades)\n- Xray-core >= v26.9.8 REALITY support (X25519MLKEM768 + uTLS v1.9 + ClientVer 1.8.2)\n- About page & in-app update checker pointed to yueyingzxq/NekoBoxForAndroid\n- Background SmartNodeAdvisor disconnect fix & protect_path loop fix\n- Hysteria 2 ECMP guard & 2-way TCP fast-path stagger\n\nSigning: %s | SHA-256: %s' "$VER" "${{ env.SIGNING_MODE }}" "${{ env.SIGNING_SHA256 }}")
           gh release create "$TAG" "${{ env.APK }}"/*.apk \
-            --title "NekoBox ${VER} (${GITHUB_SHA::7})" \
+            -R "${GITHUB_REPOSITORY}" \
+            --title "NekoBox ${VER}" \
             --notes "$NOTES" \
             --latest
