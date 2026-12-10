@@ -7,8 +7,6 @@ import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.fmt.buildConfig
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
-import io.nekohasekai.sagernet.ktx.tryResume
-import io.nekohasekai.sagernet.ktx.tryResumeWithException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import libcore.Libcore
@@ -24,7 +22,7 @@ class TestInstance(profile: ProxyEntity, val link: String, private val timeout: 
             }
             processes = GuardedProcessPool {
                 Logs.w(it)
-                c.tryResumeWithException(it)
+                if (c.isActive) runCatching { c.resumeWith(Result.failure(it)) }
             }
             runOnDefaultDispatcher {
                 use {
@@ -35,9 +33,10 @@ class TestInstance(profile: ProxyEntity, val link: String, private val timeout: 
                             // wait for plugin start
                             delay(500)
                         }
-                        c.tryResume(Libcore.urlTest(box, link, timeout))
+                        val lat = Libcore.urlTest(box, link, timeout)
+                        if (c.isActive) runCatching { c.resumeWith(Result.success(lat)) }
                     } catch (e: Exception) {
-                        c.tryResumeWithException(e)
+                        if (c.isActive) runCatching { c.resumeWith(Result.failure(e)) }
                     }
                 }
             }
