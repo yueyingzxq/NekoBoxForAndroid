@@ -234,11 +234,6 @@
             app:summary="@string/ecmp_fast_path_sum"
             app:title="@string/ecmp_fast_path" />
         <SwitchPreference
-            app:defaultValue="true"
-            app:key="smartNodeHint"
-            app:summary="@string/smart_node_hint_sum"
-            app:title="@string/smart_node_hint" />
-        <SwitchPreference
             app:defaultValue="false"
             app:key="realityDisableMLKEM"
             app:summary="@string/reality_disable_mlkem_sum"

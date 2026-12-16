@@ -46,7 +46,6 @@ import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.parseProxies
 import io.nekohasekai.sagernet.ktx.readableMessage
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
-import io.nekohasekai.sagernet.utils.SmartNodeAdvisor
 import moe.matsuri.nb4a.utils.Util
 
 class MainActivity : ThemedActivity(),
@@ -358,11 +357,6 @@ class MainActivity : ThemedActivity(),
         binding.fab.changeState(state, DataStore.serviceState, animate)
         binding.stats.changeState(state)
         if (msg != null) snackbar(getString(R.string.vpn_error, msg)).show()
-        if (state == BaseService.State.Connected && animate) {
-            SmartNodeAdvisor.maybeRecommendBetterNode(this)
-        } else if (state == BaseService.State.Stopped || state == BaseService.State.Idle) {
-            SmartNodeAdvisor.cancel()
-        }
     }
 
     override fun snackbarInternal(text: CharSequence): Snackbar {
@@ -444,7 +438,6 @@ class MainActivity : ThemedActivity(),
 
     override fun onDestroy() {
         super.onDestroy()
-        SmartNodeAdvisor.cancel()
         GroupManager.userInterface = null
         DataStore.configurationStore.unregisterChangeListener(this)
         connection.disconnect(this)
