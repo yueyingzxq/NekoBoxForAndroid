@@ -12,6 +12,7 @@ if [ ! -f "$GOPATH/bin/gomobile-matsuri" ]; then
     git clone https://github.com/MatsuriDayo/gomobile.git
     pushd gomobile
 	git checkout origin/master2
+    sed -i 's|if err := goInstall(\[\]string{"golang.org/x/mobile/cmd/gobind@latest"}, nil); err != nil {|if err := error(nil); err != nil {|' cmd/gomobile/init.go
     pushd cmd
     pushd gomobile
     go install -v
