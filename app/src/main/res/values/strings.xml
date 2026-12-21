@@ -583,4 +583,12 @@
     <string name="ecmp_fast_path_sum">Race staggered TCP connections and auto re-hash slow detoured routes (&gt;180ms)</string>
     <string name="reality_disable_mlkem">Disable REALITY X25519MLKEM768</string>
     <string name="reality_disable_mlkem_sum">Enable only for legacy Xray (&lt;= v25.4) or networks dropping large ClientHello</string>
+    <string name="update_download_now">Download &amp; Install</string>
+    <string name="update_open_browser">Open in browser</string>
+    <string name="update_downloading_title">Downloading update</string>
+    <string name="update_downloading_progress">Downloading %1$s (%2$s / %3$s · %4$d%%)</string>
+    <string name="update_downloading_unknown">Downloading %1$s (%2$s)</string>
+    <string name="update_download_failed">Update download failed: %1$s</string>
+    <string name="update_install_permission">Please allow installing unknown apps; installation will continue automatically</string>
+    <string name="update_no_matching_apk">No matching APK for this device ABI; opening browser</string>
 </resources>

@@ -503,4 +503,12 @@
     <string name="ecmp_fast_path_sum">阶梯多端口并发与 Hysteria2 绕路检测，自动锁定低延迟直连出口</string>
     <string name="reality_disable_mlkem">禁用 REALITY X25519MLKEM768</string>
     <string name="reality_disable_mlkem_sum">仅在连接旧版 Xray（&lt;= v25.4）或大包被拦截的网络时开启</string>
+    <string name="update_download_now">立即下载安装</string>
+    <string name="update_open_browser">浏览器打开</string>
+    <string name="update_downloading_title">正在下载更新</string>
+    <string name="update_downloading_progress">正在下载 %1$s (%2$s / %3$s · %4$d%%)</string>
+    <string name="update_downloading_unknown">正在下载 %1$s (%2$s)</string>
+    <string name="update_download_failed">下载更新失败：%1$s</string>
+    <string name="update_install_permission">请先允许安装未知应用，授权后将自动继续安装</string>
+    <string name="update_no_matching_apk">未找到匹配当前设备架构的安装包，正在打开浏览器</string>
 </resources>
