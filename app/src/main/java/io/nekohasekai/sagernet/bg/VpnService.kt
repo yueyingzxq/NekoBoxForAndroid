@@ -31,6 +31,9 @@ class VpnService : BaseVpnService(),
 
     }
 
+    @Volatile
+    private var active = false
+
     var conn: ParcelFileDescriptor? = null
 
     private var metered = false
@@ -52,6 +55,7 @@ class VpnService : BaseVpnService(),
 
     @Suppress("EXPERIMENTAL_API_USAGE")
     override fun killProcesses() {
+        active = false
         conn?.close()
         conn = null
         super.killProcesses()
@@ -115,6 +119,9 @@ class VpnService : BaseVpnService(),
             // https://issuetracker.google.com/issues/149636790
             if (ipv6Mode != IPv6Mode.DISABLE) {
                 builder.addRoute("2000::", 3)
+                if (DataStore.enableFakeDns) {
+                    builder.addRoute("fc00::", 18)
+                }
             }
         } else {
             builder.addRoute("0.0.0.0", 0)
@@ -195,15 +202,24 @@ class VpnService : BaseVpnService(),
         metered = DataStore.meteredNetwork
         if (Build.VERSION.SDK_INT >= 29) builder.setMetered(metered)
         conn = builder.establish() ?: throw NullConnectionException()
+        active = true
+        updateUnderlyingNetwork()
 
         return conn!!.fd
     }
 
     fun updateUnderlyingNetwork(builder: Builder? = null) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
-            SagerNet.underlyingNetwork?.let {
-                builder?.setUnderlyingNetworks(arrayOf(SagerNet.underlyingNetwork))
-                    ?: setUnderlyingNetworks(arrayOf(SagerNet.underlyingNetwork))
+            val network = SagerNet.underlyingNetwork
+            val networks = if (Build.VERSION.SDK_INT == Build.VERSION_CODES.P && metered) {
+                null
+            } else {
+                network?.let { arrayOf(it) }
+            }
+            if (builder != null) {
+                builder.setUnderlyingNetworks(networks)
+            } else if (active) {
+                setUnderlyingNetworks(networks)
             }
         }
     }

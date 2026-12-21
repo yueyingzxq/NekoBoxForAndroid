@@ -149,7 +149,7 @@ jobs:
           VER=$(grep '^VERSION_NAME=' nb4a.properties | cut -d= -f2 | tr -d '\r')
           TAG="v${VER}"
           gh release delete "$TAG" -R "${GITHUB_REPOSITORY}" --cleanup-tag -y 2>/dev/null || true
-          NOTES=$(printf 'NekoBox %s (Supports seamless in-place upgrade over v1.4.2-v1)\n\nChanges in %s:\n- Removed automatic lower-latency node recommendation hint (SmartNodeAdvisor)\n- Node.js 24 native GitHub Actions workflow\n- Retained Xray-core >= v26.9.8 REALITY, ECMP fast-path racing, Hy2 guard & fork About/update checker\n\nSigning: %s | SHA-256: %s' "$VER" "$VER" "${{ env.SIGNING_MODE }}" "${{ env.SIGNING_SHA256 }}")
+          NOTES=$(printf 'NekoBox %s (Supports seamless in-place upgrade over v1.4.2-v1 / v1.4.2-v2)\n\nChanges in %s:\n- Fixed VpnService underlyingNetwork startup race & post-establish binding\n- Fixed stale network handle on onLost and awaited DefaultNetworkListener.stop() on stop/reconnect\n- Hardened LocalResolverImpl to resolve non-VPN active network fallback\n- Restored endpoint_independent_nat = true & added IPv6 FakeDNS route (fc00::/18) under bypassLan\n\nSigning: %s | SHA-256: %s' "$VER" "$VER" "${{ env.SIGNING_MODE }}" "${{ env.SIGNING_SHA256 }}")
           gh release create "$TAG" "${{ env.APK }}"/*.apk \
             -R "${GITHUB_REPOSITORY}" \
             --title "NekoBox ${VER}" \

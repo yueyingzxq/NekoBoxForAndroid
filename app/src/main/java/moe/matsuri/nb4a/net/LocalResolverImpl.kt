@@ -1,6 +1,8 @@
 package moe.matsuri.nb4a.net
 
 import android.net.DnsResolver
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.CancellationSignal
 import android.system.ErrnoException
@@ -25,9 +27,21 @@ object LocalResolverImpl : LocalDNSTransport {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     }
 
+    private fun resolveUnderlyingNetwork(): Network? {
+        SagerNet.underlyingNetwork?.let { return it }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val active = SagerNet.connectivity.activeNetwork ?: return null
+            val caps = SagerNet.connectivity.getNetworkCapabilities(active)
+            if (caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) {
+                return active
+            }
+        }
+        return null
+    }
+
     override fun networkHandle(): Long {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            return SagerNet.underlyingNetwork?.networkHandle ?: 0
+            return resolveUnderlyingNetwork()?.networkHandle ?: 0
         }
         return 0
     }
@@ -54,7 +68,7 @@ object LocalResolverImpl : LocalDNSTransport {
         }
 
         DnsResolver.getInstance().rawQuery(
-            SagerNet.underlyingNetwork,
+            resolveUnderlyingNetwork(),
             message,
             DnsResolver.FLAG_NO_RETRY,
             Dispatchers.IO.asExecutor(),
@@ -105,7 +119,7 @@ object LocalResolverImpl : LocalDNSTransport {
             }
             if (type != null) {
                 DnsResolver.getInstance().query(
-                    SagerNet.underlyingNetwork,
+                    resolveUnderlyingNetwork(),
                     domain,
                     type,
                     DnsResolver.FLAG_NO_RETRY,
@@ -115,7 +129,7 @@ object LocalResolverImpl : LocalDNSTransport {
                 )
             } else {
                 DnsResolver.getInstance().query(
-                    SagerNet.underlyingNetwork,
+                    resolveUnderlyingNetwork(),
                     domain,
                     DnsResolver.FLAG_NO_RETRY,
                     Dispatchers.IO.asExecutor(),
@@ -127,7 +141,7 @@ object LocalResolverImpl : LocalDNSTransport {
             runOnIoDispatcher {
                 // 老版本系统，继续用阻塞的 InetAddress
                 try {
-                    val u = SagerNet.underlyingNetwork
+                    val u = resolveUnderlyingNetwork()
                     val answer = try {
                         u?.getAllByName(domain)
                     } catch (e: UnknownHostException) {

@@ -231,9 +231,6 @@ class BaseService {
                 release()
                 wakeLock = null
             }
-            runOnDefaultDispatcher {
-                DefaultNetworkListener.stop(this)
-            }
         }
 
         fun stopRunner(restart: Boolean = false, msg: String? = null) {
@@ -260,6 +257,10 @@ class BaseService {
                     data.proxy = null
                 }
 
+                DefaultNetworkListener.stop(this@Interface)
+                SagerNet.underlyingNetwork = null
+                upstreamInterfaceName = null
+
                 // change the state
                 data.changeState(State.Stopped, msg)
                 // stop the service if nothing has bound to it
@@ -277,11 +278,15 @@ class BaseService {
         var upstreamInterfaceName: String?
 
         suspend fun preInit() {
-            DefaultNetworkListener.start(this) {
-                SagerNet.connectivity.getLinkProperties(it)?.also { link ->
-                    SagerNet.underlyingNetwork = it
+            DefaultNetworkListener.start(this) { network ->
+                if (network == null) {
+                    SagerNet.underlyingNetwork = null
                     DataStore.vpnService?.updateUnderlyingNetwork()
-                    //
+                    return@start
+                }
+                SagerNet.underlyingNetwork = network
+                DataStore.vpnService?.updateUnderlyingNetwork()
+                SagerNet.connectivity.getLinkProperties(network)?.also { link ->
                     val oldName = upstreamInterfaceName
                     if (oldName != link.interfaceName) {
                         upstreamInterfaceName = link.interfaceName
@@ -292,6 +297,14 @@ class BaseService {
                             Libcore.resetAllConnections(true)
                         }
                     }
+                }
+            }
+            if (SagerNet.underlyingNetwork == null) {
+                val initialNetwork = withTimeoutOrNull(1500L) {
+                    runCatching { DefaultNetworkListener.get() }.getOrNull()
+                }
+                if (initialNetwork != null && SagerNet.underlyingNetwork == null) {
+                    SagerNet.underlyingNetwork = initialNetwork
                 }
             }
         }
@@ -414,7 +427,7 @@ class BaseService {
             }
 
             data.changeState(State.Connecting)
-            runOnMainDispatcher {
+            data.connectingJob = runOnMainDispatcher {
                 try {
                     data.notification = createNotification(ServiceNotification.genTitle(profile))
 
